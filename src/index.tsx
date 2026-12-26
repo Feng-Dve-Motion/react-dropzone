@@ -454,7 +454,7 @@ export function useDropzone(props: DropzoneOptions = {}): DropzoneState {
       dragTargetsRef.current = [...dragTargetsRef.current, event.target];
 
       if (isEvtWithFiles(event)) {
-        Promise.resolve(getFilesFromEvent(event))
+        readFilesFromEvent(getFilesFromEvent, event)
           .then(files => {
             if (isPropagationStopped(event) && !noDragEventsBubbling) {
               return;
@@ -736,7 +736,7 @@ export function useDropzone(props: DropzoneOptions = {}): DropzoneState {
       if (isEvtWithFiles(event)) {
         // Processing spans reading the files (getFilesFromEvent) and running the validator.
         const signal = beginProcessing();
-        Promise.resolve(getFilesFromEvent(event))
+        readFilesFromEvent(getFilesFromEvent, event)
           .then(files => {
             // A newer drop superseded this one while reading files - it owns isProcessing now.
             if (signal.aborted) {
@@ -778,7 +778,7 @@ export function useDropzone(props: DropzoneOptions = {}): DropzoneState {
 
       // Processing spans reading the files (getFilesFromEvent) and running the validator.
       const signal = beginProcessing();
-      Promise.resolve(getFilesFromEvent(event))
+      readFilesFromEvent(getFilesFromEvent, event)
         .then(files => {
           // A newer drop/paste superseded this one while reading files - it owns isProcessing now.
           if (signal.aborted) {
@@ -1204,6 +1204,17 @@ function getGlobalDragSnapshot(): boolean {
 
 function getGlobalDragServerSnapshot(): boolean {
   return false;
+}
+
+// Keep extraction synchronous until it returns a Promise, including for nested dropzones.
+// A custom extractor may throw before returning its Promise; route those errors through the
+// same rejection handler as async failures.
+function readFilesFromEvent(getFilesFromEvent: NonNullable<DropzoneOptions["getFilesFromEvent"]>, event: DropEvent) {
+  try {
+    return Promise.resolve(getFilesFromEvent(event));
+  } catch (error) {
+    return Promise.reject(error);
+  }
 }
 
 function noop() {}
